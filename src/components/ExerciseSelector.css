@@ -21,10 +21,53 @@
   gap: 10px;
 }
 
+/* Collapsible: closed it is just its header; open it grows to fill the
+   space left over. flex-grow is what animates, so the height change is a
+   smooth share of the free space rather than a jump. */
 .exercises-card {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   overflow: hidden;
+  gap: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  transition: flex-grow 0.28s ease;
+}
+
+.exercises-card.open {
+  flex-grow: 1;
+}
+
+.exercises-title {
+  flex: 1;
+}
+
+.exercises-body {
+  /* height: 0 keeps the (long) list out of the card's own content size, so
+     the card is header-sized until flex-grow hands it the free space */
+  flex: 1 1 auto;
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.exercises-card.open .exercises-body {
+  opacity: 1;
+  padding: 12px 0 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.card-collapse-btn .select-btns {
+  transition: opacity 0.2s ease;
+}
+
+.card-collapse-btn:not(.open) .select-btns {
+  opacity: 0;
 }
 
 .card-title {
@@ -36,16 +79,25 @@
 }
 
 /* ── Collapsible card header ─────────────────────────────────── */
+/* The timer card manages its own spacing so the collapsed body adds no gap. */
+.timer-settings-card {
+  gap: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 .card-collapse-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
+  min-height: 48px;
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
   color: inherit;
+  font: inherit;
   text-align: left;
 }
 
@@ -55,18 +107,91 @@
 
 .timer-summary {
   flex: 1;
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.35);
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  overflow: hidden;
+  transition: opacity 0.2s ease;
+}
+
+/* The steppers below show the same values once expanded */
+.card-collapse-btn.open .timer-summary {
+  opacity: 0;
+}
+
+.timer-pill {
+  flex-shrink: 0;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.74rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.timer-pill.work {
+  background: rgba(74, 222, 128, 0.12);
+  color: #4ade80;
+}
+
+.timer-pill.break {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+}
+
+.timer-pill.rest {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
 }
 
 .card-chevron {
   flex-shrink: 0;
-  font-size: 1.2rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.45);
+  transition: transform 0.25s ease;
+}
+
+.card-collapse-btn.open .card-chevron {
+  transform: rotate(180deg);
+}
+
+/* Animates height between 0 and auto via the grid 0fr → 1fr technique */
+.collapse-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
+}
+
+.collapse-body.open {
+  grid-template-rows: 1fr;
+}
+
+.collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.collapse-body.open .collapse-inner {
+  opacity: 1;
+  padding: 12px 0 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse-body,
+  .collapse-inner,
+  .exercises-card,
+  .exercises-body,
+  .card-chevron {
+    transition: none;
+  }
 }
 
 /* ── Stepper ─────────────────────────────────────────────────── */
@@ -91,8 +216,8 @@
 }
 
 .stepper-btn {
-  width: 38px;
-  height: 36px;
+  width: 44px;
+  height: 40px;
   border: none;
   background: transparent;
   color: #e8e8e8;
@@ -120,6 +245,13 @@
 
 /* ── Toggle switch (rest intervals) ─────────────────────────── */
 .toggle-row {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -128,8 +260,11 @@
 }
 
 .toggle {
+  display: block;
   width: 42px;
   height: 24px;
+  padding: 0;
+  border: none;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.14);
   position: relative;
@@ -158,12 +293,6 @@
 }
 
 /* ── Exercises header ────────────────────────────────────────── */
-.exercises-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .count-badge {
   margin-left: 6px;
   font-size: 0.72rem;
@@ -179,7 +308,7 @@
 }
 
 .select-btn {
-  padding: 3px 11px;
+  padding: 7px 14px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
   background: transparent;
@@ -195,55 +324,55 @@
 }
 
 /* ── Equipment chips ─────────────────────────────────────────── */
+/* Label and chips share one line, sized to fit a 360px-wide phone. */
 .equip-section {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
 
 .equip-section-label {
-  font-size: 0.88rem;
+  flex-shrink: 0;
+  font-size: 0.92rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .equip-options {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 2px 2px 4px;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 5px;
 }
 
 .equip-chip {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 12px 4px 9px;
+  min-height: 34px;
+  /* scales with the viewport so all chips fit beside the label without scrolling */
+  padding: 4px clamp(8px, 2.6vw, 12px);
+  white-space: nowrap;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   color: rgba(255, 255, 255, 0.4);
-  font-size: 0.8rem;
+  font-size: clamp(0.74rem, 3.3vw, 0.85rem);
   cursor: pointer;
   transition: background 0.13s, color 0.13s, border-color 0.13s;
 }
 
 .equip-chip.on {
-  background: rgba(74, 222, 128, 0.09);
-  border-color: rgba(74, 222, 128, 0.38);
+  background: rgba(74, 222, 128, 0.16);
+  border-color: rgba(74, 222, 128, 0.5);
   color: #4ade80;
+  font-weight: 600;
 }
 
 .equip-chip:active {
   opacity: 0.75;
-}
-
-.equip-check {
-  width: 12px;
-  font-size: 0.68rem;
-  color: #4ade80;
-  display: inline-block;
-  text-align: center;
 }
 
 /* ── Checklist ───────────────────────────────────────────────── */
@@ -270,7 +399,12 @@
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 9px;
   user-select: none;
+  cursor: pointer;
   transition: background 0.13s, border-color 0.13s;
+}
+
+.check-item:active {
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .check-item.checked {
@@ -287,7 +421,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
   transition: background 0.13s, border-color 0.13s;
 }
 
@@ -304,6 +437,8 @@
 }
 
 .check-label {
+  flex: 1;
+  min-width: 0;
   font-size: 0.88rem;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.6);
@@ -317,8 +452,8 @@
 /* ── Exercise thumbnail ──────────────────────────────────────── */
 .exercise-thumb {
   flex-shrink: 0;
-  width: 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
   border-radius: 7px;
   object-fit: contain;
   background: white;
@@ -336,6 +471,8 @@
 /* ── Generate button ─────────────────────────────────────────── */
 .generate-btn {
   flex-shrink: 0;
+  /* stays pinned to the bottom when the exercises card is collapsed */
+  margin-top: auto;
   width: 100%;
   padding: 15px;
   border: none;

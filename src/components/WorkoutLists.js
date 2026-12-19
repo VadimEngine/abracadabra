@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import './WorkoutLists.css';
 import ExercisePreviewModal from './ExercisePreviewModal';
+import { ExerciseThumb } from './ExerciseMedia';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -209,13 +210,16 @@ function WorkoutLists({
                 >
                   ⠿
                 </span>
-                <img
-                  src={process.env.PUBLIC_URL + ex.gif}
-                  alt={ex.name}
+                <ExerciseThumb
+                  exercise={ex}
                   className="list-exercise-thumb"
                   onClick={() => setPreviewIndex(index)}
                 />
                 <span className="list-exercise-name">{ex.name}</span>
+                {ex.equipment?.map(eq => (
+                  <span key={eq} className="equip-tag">{eq}</span>
+                ))}
+                {ex.twoPhase && <span className="two-phase-tag">2-Phase</span>}
                 <button
                   className="list-exercise-remove"
                   onClick={() => onRemoveExercise(activeList.id, ex.uid)}

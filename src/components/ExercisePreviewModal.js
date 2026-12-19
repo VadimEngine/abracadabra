@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import './ExercisePreviewModal.css';
+import ExerciseMedia from './ExerciseMedia';
 
 const SWIPE_THRESHOLD = 40;
 
@@ -80,7 +81,10 @@ function ExercisePreviewModal({
     }
   };
 
-  const handleTransitionEnd = () => {
+  const handleTransitionEnd = (e) => {
+    // Child transitions (button fades etc.) bubble up here too — only the
+    // card's own slide should drive the swap.
+    if (e.target !== e.currentTarget || e.propertyName !== 'transform') return;
     if (previewDragX === 0) {
       animatingRef.current = false;
       return;
@@ -122,11 +126,7 @@ function ExercisePreviewModal({
             ×
           </button>
         </div>
-        <img
-          src={process.env.PUBLIC_URL + item.gif}
-          alt={item.name}
-          className="preview-gif"
-        />
+        <ExerciseMedia exercise={item} className="preview-gif" />
         <div className="preview-name-row">
           {onToggleSelected && (
             <div
@@ -141,6 +141,7 @@ function ExercisePreviewModal({
           )}
           <p className="preview-name">{item.name}</p>
         </div>
+        {item.twoPhase && <span className="two-phase-tag">2-Phase · switch sides halfway</span>}
         <p className="preview-equipment">
           {item.equipment.length > 0 ? item.equipment.join(', ') : 'No equipment'}
         </p>

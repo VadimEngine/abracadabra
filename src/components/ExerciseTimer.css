@@ -142,11 +142,6 @@
   color: rgba(251, 191, 36, 0.9);
 }
 
-.next-up {
-  font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.35);
-  font-style: italic;
-}
 
 .done-text {
   font-size: 1.3rem;
@@ -180,21 +175,43 @@
   transform: scale(0.97);
 }
 
-/* ── Timer dial (segmented ring + circular timer face) ──────────── */
+/* ── Timer dial (segmented ring around a large countdown) ───────── */
+/* One accent colour per phase drives the label, the active ring segment
+   and the soft glow behind the dial. */
 .timer-card {
+  --phase: #4ade80;
   flex-shrink: 0;
+  position: relative;
   display: flex;
   justify-content: center;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
   padding: 16px;
+  overflow: hidden;
+}
+
+.timer-card.get-ready { --phase: #a78bfa; }
+.timer-card.work      { --phase: #4ade80; }
+.timer-card.switch    { --phase: #fbbf24; }
+.timer-card.break     { --phase: #38bdf8; }
+.timer-card.rest      { --phase: #fbbf24; }
+.timer-card.finished  { --phase: #4ade80; }
+
+.timer-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, var(--phase), transparent 62%);
+  opacity: 0.13;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
 }
 
 .timer-dial {
   flex-shrink: 0;
   position: relative;
-  width: min(207px, 52vw);
+  width: min(216px, 56vw);
   aspect-ratio: 1;
   margin: 0 auto;
 }
@@ -209,85 +226,36 @@
 }
 
 .dial-segment-track {
-  stroke: rgba(255, 255, 255, 0.08);
+  stroke: rgba(255, 255, 255, 0.09);
 }
 
 .dial-segment {
-  transition: stroke 0.3s ease, opacity 0.3s ease, stroke-dasharray 1s linear, stroke-dashoffset 1s linear;
+  transition: stroke 0.3s ease, stroke-dasharray 1s linear, stroke-dashoffset 1s linear;
 }
 
-.dial-segment-exercise.dial-segment-upcoming {
-  stroke: rgba(74, 222, 128, 0.55);
-}
+/* Upcoming segments stay muted, tinted by what they are */
+.dial-segment-exercise.dial-segment-upcoming { stroke: rgba(74, 222, 128, 0.38); }
+.dial-segment-break.dial-segment-upcoming    { stroke: rgba(56, 189, 248, 0.42); }
+.dial-segment-rest.dial-segment-upcoming     { stroke: rgba(251, 191, 36, 0.42); }
 
-.dial-segment-exercise.dial-segment-current {
-  stroke: rgba(74, 222, 128, 0.95);
-  filter: drop-shadow(0 0 5px rgba(74, 222, 128, 0.65));
-}
-
-.dial-segment-rest.dial-segment-upcoming {
-  stroke: rgba(251, 191, 36, 0.55);
-}
-
-.dial-segment-rest.dial-segment-current {
-  stroke: rgba(251, 191, 36, 0.95);
-  filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.65));
-}
-
-.dial-segment-break.dial-segment-upcoming {
-  stroke: rgba(56, 189, 248, 0.55);
-}
-
-.dial-segment-break.dial-segment-current {
-  stroke: rgba(56, 189, 248, 0.95);
-  filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.65));
+/* The segment being counted down takes the phase colour and glows */
+.dial-segment-current {
+  stroke: var(--phase);
+  filter: drop-shadow(0 0 4px var(--phase));
 }
 
 /* ── Timer display ───────────────────────────────────────────── */
 .timer-display {
   position: absolute;
-  inset: 12%;
+  inset: 9%;
   border-radius: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  transition: background 0.4s ease, border-color 0.4s ease;
-}
-
-.timer-display.get-ready {
-  background: linear-gradient(135deg, rgba(167, 139, 250, 0.55) 0%, rgba(129, 140, 248, 0.55) 100%);
-  border-color: rgba(167, 139, 250, 0.55);
-}
-
-.timer-display.work {
-  background: linear-gradient(135deg, rgba(255, 107, 129, 0.55) 0%, rgba(255, 45, 109, 0.55) 100%);
-  border-color: rgba(255, 107, 129, 0.55);
-}
-
-.timer-display.switch {
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.55) 0%, rgba(245, 158, 11, 0.55) 100%);
-  border-color: rgba(251, 191, 36, 0.55);
-}
-
-.timer-display.break {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.55) 0%, rgba(14, 165, 233, 0.55) 100%);
-  border-color: rgba(56, 189, 248, 0.55);
-}
-
-.timer-display.rest {
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.55) 0%, rgba(245, 158, 11, 0.55) 100%);
-  border-color: rgba(251, 191, 36, 0.55);
-}
-
-.timer-display.finished {
-  background: linear-gradient(135deg, rgba(74, 222, 128, 0.55) 0%, rgba(34, 197, 94, 0.55) 100%);
-  border-color: rgba(74, 222, 128, 0.55);
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .timer-display.pulse {
@@ -300,19 +268,28 @@
 }
 
 .phase-label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.15em;
-  opacity: 0.78;
+  letter-spacing: 0.16em;
+  color: var(--phase);
+  transition: color 0.3s ease;
 }
 
 .time-digits {
-  font-size: clamp(1.8rem, 9vw, 3rem);
-  font-weight: 800;
+  font-size: clamp(2.6rem, 15vw, 3.8rem);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 2px;
+  letter-spacing: -0.02em;
   line-height: 1;
+  color: #fff;
+}
+
+.round-label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Controls ────────────────────────────────────────────────── */
@@ -324,7 +301,7 @@
 
 .ctrl-btn {
   flex: 1;
-  padding: 14px;
+  padding: 16px 14px;
   border: none;
   border-radius: 11px;
   font-size: 1rem;

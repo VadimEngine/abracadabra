@@ -1,6 +1,6 @@
 {
   "name": "abracadabra",
-  "version": "1.2.3",
+  "version": "2.0.0",
   "private": true,
   "homepage": "https://VadimEngine.github.io/abracadabra",
   "dependencies": {
@@ -19,6 +19,7 @@
     "start": "react-scripts start",
     "prebuild": "node scripts/generate-version.js",
     "build": "react-scripts build",
+    "media": "node scripts/convert-media.js",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "predeploy": "npm run build",

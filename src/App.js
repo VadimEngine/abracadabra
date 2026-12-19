@@ -5,6 +5,8 @@ import ExerciseTimer from './components/ExerciseTimer';
 import WorkoutLists from './components/WorkoutLists';
 import exercises from './data/exercises.json';
 import { APP_VERSION } from './version';
+import { speak } from './speech';
+import { lsGet, lsSet, usePersistedState } from './storage';
 
 const LS_EXCLUDED     = 'abra-excluded';
 const LS_VOICE_ON     = 'abra-voice-enabled';
@@ -70,41 +72,45 @@ const DEFAULT_LIST = { id: 'list-default', name: 'My Workout', exercises: [] };
 // All unique equipment types found in the data
 const ALL_EQUIPMENT = [...new Set(exercises.flatMap(e => e.equipment))].sort();
 
-function lsGet(key, fallback) {
-  try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); }
-  catch { return fallback; }
+// Unbiased Fisher–Yates shuffle (sorting by a random comparator is not uniform)
+function shuffled(items) {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
+
+const hasLists = (saved) => Array.isArray(saved) && saved.length > 0;
 
 // An exercise is available when every piece of its required equipment is enabled
 const isAvailable = (enabledEquipment) => (e) =>
   e.equipment.every(eq => enabledEquipment.has(eq));
 
 function App() {
-  const [intervalTime, setIntervalTime] = useState(() => lsGet(LS_INTERVAL,   30));
-  const [breakTime,    setBreakTime]    = useState(() => lsGet(LS_BREAK,       10));
-  const [rounds,       setRounds]       = useState(() => lsGet(LS_ROUNDS,       5));
-  const [restEnabled,  setRestEnabled]  = useState(() => lsGet(LS_REST_ON,  false));
-  const [restEvery,    setRestEvery]    = useState(() => lsGet(LS_REST_EVERY,   3));
-  const [restTime,     setRestTime]     = useState(() => lsGet(LS_REST_TIME,   60));
+  const [intervalTime, setIntervalTime] = usePersistedState(LS_INTERVAL,   30);
+  const [breakTime,    setBreakTime]    = usePersistedState(LS_BREAK,      10);
+  const [rounds,       setRounds]       = usePersistedState(LS_ROUNDS,      5);
+  const [restEnabled,  setRestEnabled]  = usePersistedState(LS_REST_ON, false);
+  const [restEvery,    setRestEvery]    = usePersistedState(LS_REST_EVERY,  3);
+  const [restTime,     setRestTime]     = usePersistedState(LS_REST_TIME,  60);
+  // { id, exercises } — a fresh id per started workout remounts the timer,
+  // so starting again always begins from the top even with the same exercises.
   const [workout, setWorkout] = useState(null);
   const [activeTab, setActiveTab] = useState('setup');
   const [easterEgg, setEasterEgg] = useState(false);
   const titleTapCountRef = useRef(0);
   const titleTapTimerRef = useRef(null);
 
-  const [workoutLists, setWorkoutLists] = useState(() => {
-    const saved = lsGet(LS_LISTS, null);
-    if (saved && Array.isArray(saved) && saved.length > 0) return saved;
-    return [DEFAULT_LIST];
-  });
+  const [workoutLists, setWorkoutLists] = usePersistedState(LS_LISTS, saved =>
+    hasLists(saved) ? saved : [DEFAULT_LIST]
+  );
 
-  const [activeListId, setActiveListId] = useState(() => {
+  const [activeListId, setActiveListId] = usePersistedState(LS_ACTIVE_LIST, savedId => {
     const savedLists = lsGet(LS_LISTS, null);
-    const lists = (savedLists && Array.isArray(savedLists) && savedLists.length > 0)
-      ? savedLists : [DEFAULT_LIST];
-    const savedId = lsGet(LS_ACTIVE_LIST, null);
-    if (savedId && lists.some(l => l.id === savedId)) return savedId;
-    return lists[0].id;
+    const lists = hasLists(savedLists) ? savedLists : [DEFAULT_LIST];
+    return lists.some(l => l.id === savedId) ? savedId : lists[0].id;
   });
 
   // Persisted: excluded exercises
@@ -120,9 +126,12 @@ function App() {
   });
 
   // Persisted: voice settings
-  const [voiceEnabled, setVoiceEnabled] = useState(() => lsGet(LS_VOICE_ON, true));
+  const [voiceEnabled, setVoiceEnabled] = usePersistedState(LS_VOICE_ON, true);
   const [voices, setVoices] = useState([]);
-  const [selectedVoiceURI, setSelectedVoiceURI] = useState(() => localStorage.getItem(LS_VOICE_URI) || '');
+  // Stored as a raw string (not JSON), so it keeps its own read/write
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState(() => {
+    try { return localStorage.getItem(LS_VOICE_URI) || ''; } catch { return ''; }
+  });
 
   // Settings panel
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -134,35 +143,17 @@ function App() {
   // ── Persistence effects ──────────────────────────────────────
   useEffect(() => {
     const excluded = exercises.filter(e => !selectedIds.has(e.id)).map(e => e.id);
-    localStorage.setItem(LS_EXCLUDED, JSON.stringify(excluded));
+    lsSet(LS_EXCLUDED, excluded);
   }, [selectedIds]);
 
-  useEffect(() => { localStorage.setItem(LS_INTERVAL,   JSON.stringify(intervalTime)); }, [intervalTime]);
-  useEffect(() => { localStorage.setItem(LS_BREAK,      JSON.stringify(breakTime));    }, [breakTime]);
-  useEffect(() => { localStorage.setItem(LS_ROUNDS,     JSON.stringify(rounds));       }, [rounds]);
-  useEffect(() => { localStorage.setItem(LS_REST_ON,    JSON.stringify(restEnabled));  }, [restEnabled]);
-  useEffect(() => { localStorage.setItem(LS_REST_EVERY, JSON.stringify(restEvery));    }, [restEvery]);
-  useEffect(() => { localStorage.setItem(LS_REST_TIME,  JSON.stringify(restTime));     }, [restTime]);
-
   useEffect(() => {
-    localStorage.setItem(LS_EQUIPMENT, JSON.stringify([...enabledEquipment]));
+    lsSet(LS_EQUIPMENT, [...enabledEquipment]);
   }, [enabledEquipment]);
 
   useEffect(() => {
-    localStorage.setItem(LS_VOICE_ON, JSON.stringify(voiceEnabled));
-  }, [voiceEnabled]);
-
-  useEffect(() => {
-    if (selectedVoiceURI) localStorage.setItem(LS_VOICE_URI, selectedVoiceURI);
+    if (!selectedVoiceURI) return;
+    try { localStorage.setItem(LS_VOICE_URI, selectedVoiceURI); } catch { /* not persisted */ }
   }, [selectedVoiceURI]);
-
-  useEffect(() => {
-    localStorage.setItem(LS_LISTS, JSON.stringify(workoutLists));
-  }, [workoutLists]);
-
-  useEffect(() => {
-    localStorage.setItem(LS_ACTIVE_LIST, JSON.stringify(activeListId));
-  }, [activeListId]);
 
   // Close voice dropdown when settings panel closes
   useEffect(() => {
@@ -202,15 +193,11 @@ function App() {
 
   // ── Handlers ─────────────────────────────────────────────────
   const testVoice = () => {
-    if (!('speechSynthesis' in window) || !voiceEnabled) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance('Side Bridge. 3, 2, 1. Begin! Switch sides.');
-    const v = voices.find(vv => vv.voiceURI === selectedVoiceURI);
-    if (v) {
-      u.voice = v;
-      u.lang  = v.lang;
-    }
-    window.speechSynthesis.speak(u);
+    if (!voiceEnabled) return;
+    speak(
+      'Side Bridge. 3, 2, 1. Begin! Switch sides.',
+      voices.find(vv => vv.voiceURI === selectedVoiceURI)
+    );
   };
 
   const toggleExercise = (id) => {
@@ -280,16 +267,12 @@ function App() {
   };
 
   const deleteList = (listId) => {
-    setWorkoutLists(prev => {
-      const next = prev.filter(l => l.id !== listId);
-      if (next.length === 0) {
-        const newId = randomId();
-        setActiveListId(newId);
-        return [{ id: newId, name: 'My Workout', exercises: [] }];
-      }
-      setActiveListId(cur => cur === listId ? next[0].id : cur);
-      return next;
-    });
+    const remaining = workoutLists.filter(l => l.id !== listId);
+    const next = remaining.length > 0
+      ? remaining
+      : [{ id: randomId(), name: 'My Workout', exercises: [] }];
+    setWorkoutLists(next);
+    if (!next.some(l => l.id === activeListId)) setActiveListId(next[0].id);
   };
 
   const renameList = (listId, name) => {
@@ -298,7 +281,7 @@ function App() {
 
   const startListWorkout = (exs) => {
     if (exs.length === 0) return;
-    setWorkout(exs);
+    setWorkout({ id: randomId(), exercises: exs });
     setActiveTab('workout');
   };
 
@@ -330,8 +313,7 @@ function App() {
   const generateWorkout = () => {
     const eligible = exercises.filter(e => selectedIds.has(e.id) && isAvailable(enabledEquipment)(e));
     if (eligible.length === 0) return;
-    const shuffled = [...eligible].sort(() => Math.random() - 0.5);
-    setWorkout(shuffled.slice(0, Math.min(rounds, eligible.length)));
+    setWorkout({ id: randomId(), exercises: shuffled(eligible).slice(0, rounds) });
     setActiveTab('workout');
     setSettingsOpen(false);
   };
@@ -357,14 +339,18 @@ function App() {
         <>
           <div className="settings-overlay" onClick={() => setSettingsOpen(false)} />
           <div className="settings-panel">
+            <h2 className="settings-title">Settings</h2>
             <div className="settings-row">
               <span className="settings-label">Voice cues</span>
-              <div
+              <button
                 className={`toggle ${voiceEnabled ? 'on' : ''}`}
                 onClick={() => setVoiceEnabled(v => !v)}
+                role="switch"
+                aria-checked={voiceEnabled}
+                aria-label="Voice cues"
               >
-                <div className="toggle-knob" />
-              </div>
+                <span className="toggle-knob" />
+              </button>
             </div>
 
             {voiceEnabled && (
@@ -470,9 +456,9 @@ function App() {
         )}
         {workout && (
           <ExerciseTimer
-            key={workout.map(e => e.uid ?? e.id).join(',')}
+            key={workout.id}
             isActive={activeTab === 'workout'}
-            workout={workout}
+            workout={workout.exercises}
             intervalTime={intervalTime}
             breakTime={breakTime}
             restEnabled={restEnabled}
@@ -501,8 +487,8 @@ function App() {
         </button>
         <button
           className={`nav-btn ${activeTab === 'workout' ? 'active' : ''}`}
-          onClick={() => workout && setActiveTab('workout')}
-          style={{ opacity: workout ? 1 : 0.3, cursor: workout ? 'pointer' : 'default' }}
+          onClick={() => setActiveTab('workout')}
+          disabled={!workout}
         >
           Workout
         </button>

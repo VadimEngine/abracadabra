@@ -21,4 +21,43 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background: #111;
   color: #e8e8e8;
+  overscroll-behavior: none;
+}
+
+/* Mobile: no double-tap zoom delay, no accidental text selection or
+   long-press callouts on controls and media. */
+button,
+[role="checkbox"] {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  font-family: inherit;
+}
+
+/* Small row tags: two-phase exercises (done on both sides, switching
+   halfway) and the equipment an exercise needs. */
+.two-phase-tag,
+.equip-tag {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  color: #fbbf24;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.equip-tag {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+}
+
+img,
+video {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }

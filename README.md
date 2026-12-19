@@ -19,7 +19,19 @@ npm install
 npm start
 ```
 
-## Exercise GIFs
+## Exercise animations
+
+The original GIF / animated WebP files live in `media-src/` and are not
+deployed. The app ships small H.264 videos plus a first-frame thumbnail for
+each, generated into `public/media/` (requires ffmpeg on your PATH):
+
+```
+npm run media
+```
+
+To add an exercise, drop its animation into `media-src/`, run the command
+above, and add an entry to `src/data/exercises.json` whose `media` field is
+the file name without its extension.
 
 Exercise animations sourced from:
 

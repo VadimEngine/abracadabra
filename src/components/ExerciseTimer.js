@@ -1,7 +1,16 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import confetti from 'canvas-confetti';
 import completionMessages from '../data/completionMessages.json';
+import ExerciseMedia from './ExerciseMedia';
+import { speak as speakText, cancelSpeech, isSpeaking } from '../speech';
 import './ExerciseTimer.css';
+
+// The 3-2-1 countdown must never cut off (or be cut off by) the announcement
+// before it, so the clock waits at 4 until the voice has finished — polling
+// this often, and giving up after this long in case the engine never reports
+// that it is done.
+const SPEECH_POLL_MS = 150;
+const SPEECH_HOLD_MAX_MS = 8000;
 
 function buildPhases(workout, intervalTime, breakTime, restEnabled, restEvery, restTime) {
   const phases = [];
@@ -72,9 +81,27 @@ function ExerciseTimer({
   const [timeRemaining, setTimeRemaining] = useState(phases[0].duration);
   const [isRunning, setIsRunning] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
+  // True once Start has been pressed, until Reset — lets the button read
+  // "Resume" rather than "Start" when paused part-way through.
+  const [hasStarted, setHasStarted] = useState(false);
   const [completionMessage, setCompletionMessage] = useState('');
   const [flexFeedback, setFlexFeedback] = useState(false);
   const [isPageVisible, setIsPageVisible] = useState(() => !document.hidden);
+
+  // Timer settings can be edited on the Exercises tab while a workout is in
+  // progress, which rebuilds `phases` (possibly with a different length). Move
+  // to the start of the exercise that was in progress so the position stays
+  // valid and the new durations apply from there.
+  const [syncedPhases, setSyncedPhases] = useState(phases);
+  if (syncedPhases !== phases) {
+    setSyncedPhases(phases);
+    if (!isFinished) {
+      const current = syncedPhases[Math.min(phaseIndex, syncedPhases.length - 1)].exerciseIndex;
+      const restart = Math.max(0, phases.findIndex(p => p.exerciseIndex === current));
+      setPhaseIndex(restart);
+      setTimeRemaining(phases[restart].duration);
+    }
+  }
 
   const spokenPhaseRef = useRef(-1);
 
@@ -96,30 +123,39 @@ function ExerciseTimer({
 
   const speak = (text) => {
     const { enabled, voices: v, uri } = voiceRef.current;
-    if (!enabled || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    if (uri && v.length > 0) {
-      const voice = v.find(vv => vv.voiceURI === uri);
-      if (voice) {
-        u.voice = voice;
-        u.lang  = voice.lang; // Android ignores u.voice but respects u.lang
-      }
-    }
-    window.speechSynthesis.speak(u);
+    if (!enabled) return;
+    speakText(text, uri ? v.find(vv => vv.voiceURI === uri) : undefined);
   };
 
-  const { type: phaseType, exerciseIndex } = phases[phaseIndex];
+  // Clamped: for the one render in which `phases` has just changed (above),
+  // phaseIndex can still point past the end of the new array.
+  const { type: phaseType, exerciseIndex } = phases[Math.min(phaseIndex, phases.length - 1)];
   const currentExercise = workout[exerciseIndex];
   const nextExercise    = workout[exerciseIndex + 1];
+  // Only really two-phase when the interval is long enough to split in half
+  const isTwoPhase      = currentExercise.twoPhase && intervalTime >= 10;
 
   // Timer tick
   useEffect(() => {
     if (!isRunning) return;
 
     if (timeRemaining > 0) {
-      const id = setInterval(() => setTimeRemaining(t => t - 1), 1000);
-      return () => clearInterval(id);
+      // Before a spoken countdown, wait for the exercise name / "Switch
+      // sides" announcement to finish (see SPEECH_HOLD_MAX_MS).
+      const holdsForSpeech =
+        timeRemaining === 4 && (phaseType === 'getReady' || phaseType === 'switch');
+      let held = 0;
+      let id;
+      const tick = () => {
+        if (holdsForSpeech && held < SPEECH_HOLD_MAX_MS && isSpeaking()) {
+          held += SPEECH_POLL_MS;
+          id = setTimeout(tick, SPEECH_POLL_MS);
+          return;
+        }
+        setTimeRemaining(t => t - 1);
+      };
+      id = setTimeout(tick, 1000);
+      return () => clearTimeout(id);
     }
 
     if (phaseIndex < phases.length - 1) {
@@ -130,7 +166,7 @@ function ExerciseTimer({
       setIsRunning(false);
       setIsFinished(true);
     }
-  }, [isRunning, timeRemaining, phaseIndex, phases]);
+  }, [isRunning, timeRemaining, phaseIndex, phases, phaseType]);
 
   // Announce phase transitions
   useEffect(() => {
@@ -138,13 +174,15 @@ function ExerciseTimer({
     if (phaseIndex === spokenPhaseRef.current) return;
     spokenPhaseRef.current = phaseIndex;
 
-    if (phaseType === 'getReady')        speak(currentExercise.name);
+    if (phaseType === 'getReady') {
+      speak(isTwoPhase ? `${currentExercise.name}. Two-Phase` : currentExercise.name);
+    }
     else if (phaseType === 'work')       speak('Begin');
     else if (phaseType === 'switch')     speak('Switch sides');
     else if (phaseType === 'break')      speak('Break');
     else if (phaseType === 'rest')       speak('Rest');
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRunning, isFinished, phaseIndex, phaseType, currentExercise]);
+  }, [isRunning, isFinished, phaseIndex, phaseType, currentExercise, isTwoPhase]);
 
   // Countdown 3-2-1 during getReady, switch, and the final seconds of work
   useEffect(() => {
@@ -159,7 +197,7 @@ function ExerciseTimer({
   // Reset button or starting a new workout should clear it.
   useEffect(() => {
     if (!isActive && isRunning) {
-      window.speechSynthesis?.cancel();
+      cancelSpeech();
       setIsRunning(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -190,9 +228,28 @@ function ExerciseTimer({
     return () => clearInterval(intervalId);
   }, [isFinished, isActive, isPageVisible]);
 
+  // Keep the screen on while the timer is counting. The browser drops the
+  // lock whenever the page is hidden, so this re-runs on visibility changes
+  // to take it again when the user comes back.
+  useEffect(() => {
+    if (!isRunning || !isPageVisible || !('wakeLock' in navigator)) return;
+    let sentinel = null;
+    let released = false;
+    navigator.wakeLock.request('screen')
+      .then(lock => {
+        if (released) lock.release().catch(() => {});
+        else sentinel = lock;
+      })
+      .catch(() => { /* denied (e.g. battery saver) — nothing we can do */ });
+    return () => {
+      released = true;
+      sentinel?.release().catch(() => {});
+    };
+  }, [isRunning, isPageVisible]);
+
   // Cancel speech on unmount
   useEffect(() => {
-    return () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
+    return () => cancelSpeech();
   }, []);
 
   const handleStart = () => {
@@ -202,13 +259,14 @@ function ExerciseTimer({
       setTimeRemaining(phases[0].duration);
       setIsFinished(false);
     }
-    if (isRunning) window.speechSynthesis?.cancel();
+    if (isRunning) cancelSpeech();
+    setHasStarted(true);
     setIsRunning(r => !r);
   };
 
   const handleSkip = () => {
     if (isFinished) return;
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     if (phaseIndex < phases.length - 1) {
       const next = phaseIndex + 1;
       setPhaseIndex(next);
@@ -220,9 +278,10 @@ function ExerciseTimer({
   };
 
   const handleReset = () => {
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     spokenPhaseRef.current = -1;
     setIsRunning(false);
+    setHasStarted(false);
     setPhaseIndex(0);
     setTimeRemaining(phases[0].duration);
     setIsFinished(false);
@@ -249,11 +308,22 @@ function ExerciseTimer({
 
   const phaseLabel = isFinished            ? 'Done!'         :
     phaseType === 'getReady'               ? 'Get Ready'     :
-    phaseType === 'work'                   ? 'Work'          :
+    phaseType === 'work'                   ? 'Exercise'      :
     phaseType === 'switch'                 ? 'Switch Sides'  :
     phaseType === 'break'                  ? 'Break'         : 'Rest';
 
   const isGapPhase = phaseType === 'break' || phaseType === 'rest';
+
+  // Seconds below a minute read as a bare number; longer phases as m:ss.
+  const timeText = timeRemaining < 60
+    ? String(timeRemaining)
+    : `${Math.floor(timeRemaining / 60)}:${String(timeRemaining % 60).padStart(2, '0')}`;
+
+  const roundLabel = isFinished
+    ? `${workout.length} round${workout.length === 1 ? '' : 's'} done`
+    : isGapPhase && nextExercise
+      ? `Next · ${exerciseIndex + 2} of ${workout.length}`
+      : `Round ${exerciseIndex + 1} of ${workout.length}`;
 
   // Dial segment status: 'done' (already passed), 'current' (happening
   // right now), or 'upcoming'. Once finished, everything reads as done.
@@ -274,7 +344,7 @@ function ExerciseTimer({
   // legs for a two-phase move), so those durations are combined into one
   // countdown.
   const getSegmentProgress = (seg) => {
-    const currentPhase = phases[phaseIndex];
+    const currentPhase = phases[Math.min(phaseIndex, phases.length - 1)];
     if (currentPhase.exerciseIndex !== seg.exerciseIndex) return 0;
 
     if (seg.type === 'rest' || seg.type === 'break') {
@@ -309,11 +379,7 @@ function ExerciseTimer({
         ) : isGapPhase ? (
           nextExercise ? (
             <>
-              <img
-                src={process.env.PUBLIC_URL + nextExercise.gif}
-                alt={nextExercise.name}
-                className="exercise-gif break-gif"
-              />
+              <ExerciseMedia exercise={nextExercise} className="exercise-gif break-gif" />
               <div className={`break-banner${phaseType === 'rest' ? ' rest' : ''}`}>
                 {phaseType === 'rest' ? 'Rest' : 'Break'}
               </div>
@@ -328,27 +394,23 @@ function ExerciseTimer({
           )
         ) : (
           <>
-            <img
-              src={process.env.PUBLIC_URL + currentExercise.gif}
-              alt={currentExercise.name}
-              className="exercise-gif"
-            />
+            <ExerciseMedia exercise={currentExercise} className="exercise-gif" />
             {phaseType === 'getReady' ? (
               <div className="get-ready-banner">Get Ready</div>
             ) : phaseType === 'switch' ? (
               <div className="switch-banner">Switch Sides</div>
             ) : (
-              <div className="work-banner">Work</div>
+              <div className="work-banner">Exercise</div>
             )}
             <h2 className="exercise-name">{currentExercise.name}</h2>
-            {currentExercise.twoPhase && intervalTime >= 10 && (
+            {isTwoPhase && (
               <p className="two-phase-badge">Two-Phase · Switch Sides Halfway</p>
             )}
           </>
         )}
       </div>
 
-      <div className="timer-card">
+      <div className={`timer-card ${phaseClass}`}>
       <div className="timer-dial">
         <svg className="timer-dial-ring" viewBox="0 0 100 100">
           {(() => {
@@ -392,7 +454,7 @@ function ExerciseTimer({
                       cy="50"
                       r={radius}
                       fill="none"
-                      strokeWidth="7"
+                      strokeWidth="5"
                       strokeLinecap="butt"
                       strokeDasharray={`${drawLen} ${circumference - drawLen}`}
                       strokeDashoffset={dashOffset}
@@ -419,7 +481,7 @@ function ExerciseTimer({
                       cy="50"
                       r={radius}
                       fill="none"
-                      strokeWidth="7"
+                      strokeWidth="5"
                       strokeLinecap="butt"
                       strokeDasharray={`${liveDrawLen} ${circumference - liveDrawLen}`}
                       strokeDashoffset={dashOffset}
@@ -432,16 +494,17 @@ function ExerciseTimer({
             );
           })()}
         </svg>
-        <div className={`timer-display ${phaseClass}${isFinished ? ' pulse' : ''}`}>
+        <div className={`timer-display${isFinished ? ' pulse' : ''}`}>
           <div className="phase-label">{phaseLabel}</div>
-          <div className="time-digits">{timeRemaining}</div>
+          <div className="time-digits">{isFinished ? '✓' : timeText}</div>
+          <div className="round-label">{roundLabel}</div>
         </div>
       </div>
       </div>
 
       <div className="timer-controls">
         <button className={`ctrl-btn primary${isRunning ? ' pause' : ''}`} onClick={handleStart}>
-          {isRunning ? 'Pause' : isFinished ? 'Restart' : 'Start'}
+          {isRunning ? 'Pause' : isFinished ? 'Restart' : hasStarted ? 'Resume' : 'Start'}
         </button>
         <button className="ctrl-btn secondary" onClick={handleSkip} disabled={isFinished}>Skip</button>
         <button className="ctrl-btn secondary" onClick={handleReset}>Reset</button>
