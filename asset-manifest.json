@@ -1,13 +1,13 @@
 {
   "files": {
-    "main.css": "/abracadabra/static/css/main.d48f2857.css",
-    "main.js": "/abracadabra/static/js/main.e76cc167.js",
+    "main.css": "/abracadabra/static/css/main.539b8a79.css",
+    "main.js": "/abracadabra/static/js/main.c2dfaaec.js",
     "index.html": "/abracadabra/index.html",
-    "main.d48f2857.css.map": "/abracadabra/static/css/main.d48f2857.css.map",
-    "main.e76cc167.js.map": "/abracadabra/static/js/main.e76cc167.js.map"
+    "main.539b8a79.css.map": "/abracadabra/static/css/main.539b8a79.css.map",
+    "main.c2dfaaec.js.map": "/abracadabra/static/js/main.c2dfaaec.js.map"
   },
   "entrypoints": [
-    "static/css/main.d48f2857.css",
-    "static/js/main.e76cc167.js"
+    "static/css/main.539b8a79.css",
+    "static/js/main.c2dfaaec.js"
   ]
 }
