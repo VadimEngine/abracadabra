@@ -52,7 +52,7 @@ function start(text, voice, isRetry) {
     if (current !== utterance) return;
     synth.cancel();
     current = null;
-    if (!isRetry) speakTimer = setTimeout(() => start(text, voice, true), AFTER_CANCEL_MS);
+    if (!isRetry) startSoon(text, voice, true);
   }, START_TIMEOUT_MS);
 
   synth.resume(); // no-op unless the engine was left paused
@@ -65,6 +65,16 @@ export function isSpeaking() {
   return speakTimer !== null || (current !== null && (synth.speaking || synth.pending));
 }
 
+// Starts an utterance a moment after a cancel(). speakTimer is cleared once
+// it fires — isSpeaking() reads it, so a stale id would look like a cue that
+// is queued forever.
+function startSoon(text, voice, isRetry) {
+  speakTimer = setTimeout(() => {
+    speakTimer = null;
+    start(text, voice, isRetry);
+  }, AFTER_CANCEL_MS);
+}
+
 // Speaks `text`, replacing anything currently being spoken or queued.
 export function speak(text, voice) {
   if (!synth) return;
@@ -73,7 +83,7 @@ export function speak(text, voice) {
   current = null;
   if (busy) {
     synth.cancel();
-    speakTimer = setTimeout(() => start(text, voice, false), AFTER_CANCEL_MS);
+    startSoon(text, voice, false);
   } else {
     start(text, voice, false);
   }
