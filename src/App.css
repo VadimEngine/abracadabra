@@ -14,7 +14,7 @@
 
 .app-header {
   flex-shrink: 0;
-  padding: calc(14px + env(safe-area-inset-top)) 16px 12px;
+  padding: 14px 16px 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -41,7 +41,7 @@
 .hamburger-btn {
   position: absolute;
   right: 6px;
-  top: calc(50% + env(safe-area-inset-top) / 2);
+  top: 50%;
   transform: translateY(-50%);
   background: none;
   border: none;
@@ -90,7 +90,7 @@
 
 .settings-panel {
   position: absolute;
-  top: calc(49px + env(safe-area-inset-top));
+  top: 49px;
   left: 0;
   right: 0;
   z-index: 100;
@@ -329,8 +329,6 @@
 .bottom-nav {
   flex-shrink: 0;
   display: flex;
-  /* clear the home indicator / gesture bar on notched phones */
-  padding-bottom: env(safe-area-inset-bottom);
   background: #1a1a1a;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
