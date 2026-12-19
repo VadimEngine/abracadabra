@@ -19,6 +19,11 @@ npm install
 npm start
 ```
 
+Built with [Vite](https://vite.dev). `npm start` serves the app at
+http://localhost:3000/abracadabra/ (and on your local network, so it can be
+opened from a phone). `npm run build` writes the production site to `build/`,
+and `npm run deploy` builds and publishes it to GitHub Pages.
+
 ## Exercise animations
 
 The original GIF / animated WebP files live in `media-src/` and are not

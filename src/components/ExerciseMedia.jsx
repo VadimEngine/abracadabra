@@ -8,7 +8,8 @@ const byId = new Map(exercises.map(e => [e.id, e]));
 // of exercise objects in localStorage that can predate the current data shape.
 export function getMedia(exercise) {
   const source = byId.get(exercise.id) ?? exercise;
-  const base = `${process.env.PUBLIC_URL}/media/${source.media}`;
+  // BASE_URL is the path the app is served from and ends with a slash
+  const base = `${import.meta.env.BASE_URL}media/${source.media}`;
   return {
     poster: `${base}.jpg`,
     video: source.still ? null : `${base}.mp4`,

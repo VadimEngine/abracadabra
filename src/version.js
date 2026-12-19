@@ -1,2 +1,4 @@
-// Auto-generated from package.json by scripts/generate-version.js — do not edit directly.
-export const APP_VERSION = "2.0.2";
+// __APP_VERSION__ is replaced at build time with the version in package.json
+// (see vite.config.js), so the app always shows the version npm sees.
+/* global __APP_VERSION__ */
+export const APP_VERSION = __APP_VERSION__;
