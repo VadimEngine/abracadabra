@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
 import './App.css';
 import ExerciseSelector from './components/ExerciseSelector';
 import ExerciseTimer from './components/ExerciseTimer';
 import WorkoutLists from './components/WorkoutLists';
 import exercises from './data/exercises.json';
 import { APP_VERSION } from './version';
-import { speak } from './speech';
+import { speak, isSpeechBroken, subscribeSpeechBroken } from './speech';
 import { lsGet, lsSet, usePersistedState } from './storage';
 
 const LS_EXCLUDED     = 'abra-excluded';
@@ -191,6 +191,9 @@ function App() {
     return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
   }, []);
 
+  // True while the browser rejects every spoken cue (see speech.js)
+  const speechBroken = useSyncExternalStore(subscribeSpeechBroken, isSpeechBroken);
+
   // ── Handlers ─────────────────────────────────────────────────
   const testVoice = () => {
     if (!voiceEnabled) return;
@@ -334,6 +337,13 @@ function App() {
           <span />
         </button>
       </header>
+
+      {voiceEnabled && speechBroken && (
+        <div className="speech-notice" role="status">
+          Voice unavailable — your browser lost its speech engine. Beeps are
+          used instead; restart the browser to get the voice back.
+        </div>
+      )}
 
       {settingsOpen && (
         <>

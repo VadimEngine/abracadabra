@@ -15,6 +15,7 @@ const { spawnSync } = require('child_process');
 const SRC_DIR = path.join(__dirname, '..', 'media-src');
 const OUT_DIR = path.join(__dirname, '..', 'public', 'media');
 const MAX_SIZE = 480; // longest edge, px
+const FPS = 30;       // output frame rate (source frames are repeated to fill it)
 const force = process.argv.includes('--force');
 
 function run(cmd, args) {
@@ -67,7 +68,11 @@ for (const file of sources) {
   if (animated) {
     run('ffmpeg', [
       '-y', '-v', 'error', '-i', src,
-      '-filter_complex', `${FLATTEN},format=yuv420p`,
+      // Constant frame rate: GIF timing is variable (long holds on the main
+      // poses, quick frames between them), and H.264 frame reordering then
+      // leaves the MP4's last frame with the wrong duration — players held a
+      // transition frame for an extra second at every loop.
+      '-filter_complex', `${FLATTEN},fps=${FPS},format=yuv420p`,
       '-c:v', 'libx264', '-profile:v', 'main', '-preset', 'veryslow',
       '-crf', '26', '-tune', 'animation',
       '-movflags', '+faststart', '-an', video,

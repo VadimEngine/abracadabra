@@ -367,3 +367,15 @@
   background: #4ade80;
   border-radius: 1px 1px 0 0;
 }
+
+/* Shown when the browser's speech engine has stopped working (see speech.js) */
+.speech-notice {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  background: rgba(251, 191, 36, 0.12);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.3);
+  color: #fbbf24;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  text-align: center;
+}
